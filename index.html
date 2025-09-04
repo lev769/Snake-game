@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Змейка — Леденцы</title>
+<style>
+body{margin:0;font-family:sans-serif;background:#b71c1c;color:#fff;display:flex;justify-content:center;align-items:flex-start;padding:20px;}
+canvas{background:#b71c1c;border-radius:12px;}
+.sidebar{margin-left:20px;}
+.btn{padding:8px 12px;margin:4px;background:#0c2b3b;border:none;border-radius:6px;color:#fff;cursor:pointer;}
+#popup{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);padding:8px 16px;background:rgba(255,165,0,0.8);border-radius:8px;display:none;z-index:10;color:#000;font-weight:bold;}
+input[type=range]{width:100%;}
+</style>
+</head>
+<body>
+<div id="popup">Ням</div>
+<canvas id="game" width="640" height="640"></canvas>
+<div class="sidebar">
+<div>Уровень: <span id="level">1</span></div>
+<div>Очки: <span id="score">0</span></div>
+<div>Длина: <span id="length">3</span></div>
+<div>Съедено: <span id="eaten">0</span> / <span id="need">10</span></div>
+<label>Скорость: <span id="speedVal">5</span></label>
+<input type="range" id="speed" min="1" max="10" value="5">
+<button class="btn" id="start">Старт</button>
+<button class="btn" id="pause">Пауза</button>
+<button class="btn" id="restart">Перезапуск</button>
+</div>
+<script>
+const canvas=document.getElementById('game');
+const ctx=canvas.getContext('2d');
+const TILE=20,COLS=32,ROWS=32;
+let snake=[],dir={x:1,y:0},nextDir={x:1,y:0},candies=[],score=0,level=1,eatenThisLevel=0,running=false,baseSpeed=5;
+const needToAdvance=10;
+
+const scoreEl=document.getElementById('score');
+const lengthEl=document.getElementById('length');
+const levelEl=document.getElementById('level');
+const eatenEl=document.getElementById('eaten');
+const needEl=document.getElementById('need');
+const popup=document.getElementById('popup');
+const speedInput=document.getElementById('speed');
+const speedVal=document.getElementById('speedVal');
+
+speedInput.addEventListener('input',()=>{baseSpeed=parseInt(speedInput.value);speedVal.textContent=baseSpeed;});
+
+function resetGame(){
+  snake=[{x:15,y:15},{x:14,y:15},{x:13,y:15}];
+  dir={x:1,y:0};nextDir={x:1,y:0};
+  score=0;level=1;eatenThisLevel=0;
+  candies=[];
+  placeCandies();
+  updateUI();
+  running=false;
+}
+
+function placeCandies(){
+  while(candies.length<2){
+    let x=Math.floor(Math.random()*COLS);
+    let y=Math.floor(Math.random()*ROWS);
+    if(!snake.some(s=>s.x===x&&s.y===y) && !candies.some(c=>c.x===x&&c.y===y) && x>0 && x<COLS-1 && y>0 && y<ROWS-1)
+      candies.push({x,y});
+  }
+}
+
+function updateUI(){
+  scoreEl.textContent=score;
+  lengthEl.textContent=snake.length;
+  levelEl.textContent=level;
+  eatenEl.textContent=eatenThisLevel;
+  needEl.textContent=needToAdvance;
+}
+
+function showPopup(text){
+  popup.textContent=text; popup.style.display='block';
+  setTimeout(()=>{popup.style.display='none';},2000);
+}
+
+function step(){
+  dir=nextDir;
+  const newHead={x:snake[0].x+dir.x,y:snake[0].y+dir.y};
+  if(newHead.x<=0||newHead.x>=COLS-1||newHead.y<=0||newHead.y>=ROWS-1||snake.some(s=>s.x===newHead.x&&s.y===newHead.y)){
+    running=false; alert('Игра окончена!'); resetGame(); return;
+  }
+  snake.unshift(newHead);
+
+  let ateIndex=-1;
+  candies.forEach((c,i)=>{if(c.x===newHead.x&&c.y===newHead.y) ateIndex=i;});
+  if(ateIndex!==-1){
+    score+=10; eatenThisLevel++; showPopup('Ням');
+    candies.splice(ateIndex,1); placeCandies();
+    if(eatenThisLevel>=needToAdvance){
+      level++; eatenThisLevel=0; snake=[{x:15,y:15},{x:14,y:15},{x:13,y:15}]; placeCandies(); showPopup('Так держать!');
+    }
+  } else {snake.pop();}
+  updateUI();
+}
+
+function render(){
+  ctx.fillStyle='#b71c1c'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#ff9800';
+  ctx.fillRect(0,0,canvas.width,TILE); ctx.fillRect(0,0,TILE,canvas.height);
+  ctx.fillRect(0,canvas.height-TILE,canvas.width,TILE); ctx.fillRect(canvas.width-TILE,0,TILE,canvas.height);
+
+  candies.forEach(c=>{ctx.fillStyle='#ff79b0'; ctx.beginPath(); ctx.arc(c.x*TILE+TILE/2,c.y*TILE+TILE/2,TILE/2-2,0,Math.PI*2); ctx.fill();});
+  snake.forEach((s,i)=>{ctx.fillStyle=i===0?'#2dd6a7':'#7be3c9'; ctx.fillRect(s.x*TILE,s.y*TILE,TILE,TILE);});
+}
+
+function gameLoop(){
+  if(running){step();}
+  render();
+  setTimeout(()=>requestAnimationFrame(gameLoop),200- baseSpeed*15);
+}
+
+window.addEventListener('keydown',e=>{
+  if(e.key==='ArrowUp' && dir.y!==1) nextDir={x:0,y:-1};
+  if(e.key==='ArrowDown' && dir.y!==-1) nextDir={x:0,y:1};
+  if(e.key==='ArrowLeft' && dir.x!==1) nextDir={x:-1,y:0};
+  if(e.key==='ArrowRight' && dir.x!==-1) nextDir={x:1,y:0};
+});
+
+document.getElementById('start').addEventListener('click',()=>{running=true;});
+document.getElementById('pause').addEventListener('click',()=>{running=false;});
+document.getElementById('restart').addEventListener('click',()=>{resetGame(); running=true;});
+
+resetGame(); gameLoop();
+</script>
+</body>
+</html>
